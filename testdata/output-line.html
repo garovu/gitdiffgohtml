@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="en" class="">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Diff to HTML</title>
+        <style>
+            :root {
+                --bg: #ffffff;
+                --fg: #1f2328;
+                --border: #d1d9e0;
+                --file-header-bg: #f6f8fa;
+                --info-bg: #ddf4ff;
+                --info-fg: #0969da;
+                --ins-bg: #dafbe1;
+                --ins-fg: #1a7f37;
+                --ins-line-bg: #ccffd8;
+                --del-bg: #ffebe9;
+                --del-fg: #d1242f;
+                --del-line-bg: #ffd7d5;
+                --line-num: #656d76;
+                --line-num-border: #d1d9e0;
+                --empty-bg: #f6f8fa;
+                --summary-bg: #f6f8fa;
+                --tag-added: #1a7f37;
+                --tag-deleted: #d1242f;
+                --tag-modified: #9a6700;
+                --tag-renamed: #0969da;
+                --code-font:
+                    "SFMono-Regular", "Cascadia Code", "JetBrains Mono",
+                    Consolas, "Liberation Mono", Menlo, monospace;
+            }
+
+            html.dark,
+            .dark {
+                --bg: #0d1117;
+                --fg: #e6edf3;
+                --border: #30363d;
+                --file-header-bg: #161b22;
+                --info-bg: #12283a;
+                --info-fg: #58a6ff;
+                --ins-bg: #12261e;
+                --ins-fg: #3fb950;
+                --ins-line-bg: #1a4028;
+                --del-bg: #2d1214;
+                --del-fg: #f85149;
+                --del-line-bg: #4c1418;
+                --line-num: #848d97;
+                --line-num-border: #30363d;
+                --empty-bg: #161b22;
+                --summary-bg: #161b22;
+            }
+
+            @media (prefers-color-scheme: dark) {
+                html:not(.light) {
+                    --bg: #0d1117;
+                    --fg: #e6edf3;
+                    --border: #30363d;
+                    --file-header-bg: #161b22;
+                    --info-bg: #12283a;
+                    --info-fg: #58a6ff;
+                    --ins-bg: #12261e;
+                    --ins-fg: #3fb950;
+                    --ins-line-bg: #1a4028;
+                    --del-bg: #2d1214;
+                    --del-fg: #f85149;
+                    --del-line-bg: #4c1418;
+                    --line-num: #848d97;
+                    --line-num-border: #30363d;
+                    --empty-bg: #161b22;
+                    --summary-bg: #161b22;
+                }
+            }
+
+            *,
+            *::before,
+            *::after {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+
+            body {
+                font-family:
+                    -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica,
+                    Arial, sans-serif;
+                font-size: 14px;
+                line-height: 1.5;
+                color: var(--fg);
+                background: var(--bg);
+                padding: 24px;
+            }
+
+            .gdgh-wrapper {
+                max-width: 1200px;
+                margin: 0 auto;
+            }
+
+            /* Summary */
+            .gdgh-summary {
+                background: var(--summary-bg);
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                padding: 16px;
+                margin-bottom: 20px;
+            }
+            .gdgh-summary-title {
+                font-size: 14px;
+                margin-bottom: 10px;
+            }
+            .gdgh-file-list-item {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 4px 0;
+                font-size: 13px;
+            }
+            .gdgh-file-list-item a {
+                color: var(--info-fg);
+                text-decoration: none;
+            }
+            .gdgh-file-list-item a:hover {
+                text-decoration: underline;
+            }
+            .gdgh-stat {
+                margin-left: auto;
+                font-size: 12px;
+                font-family: var(--code-font);
+            }
+
+            /* Icon indicators */
+            .gdgh-icon {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                display: inline-block;
+                flex-shrink: 0;
+            }
+            .gdgh-icon.added {
+                background: var(--tag-added);
+            }
+            .gdgh-icon.deleted {
+                background: var(--tag-deleted);
+            }
+            .gdgh-icon.modified {
+                background: var(--tag-modified);
+            }
+            .gdgh-icon.renamed {
+                background: var(--tag-renamed);
+            }
+
+            /* File block */
+            .gdgh-file {
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                margin-bottom: 20px;
+                overflow: hidden;
+            }
+            .gdgh-file-header {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                background: var(--file-header-bg);
+                padding: 10px 16px;
+                font-size: 13px;
+                font-weight: 600;
+                border-bottom: 1px solid var(--border);
+                position: sticky;
+                top: 0;
+                z-index: 1;
+            }
+            .gdgh-file-name {
+                font-family: var(--code-font);
+                font-size: 13px;
+            }
+            .gdgh-file-stats {
+                margin-left: auto;
+                font-family: var(--code-font);
+                font-size: 12px;
+                display: flex;
+                gap: 8px;
+            }
+
+            /* Tags */
+            .gdgh-tag {
+                font-size: 10px;
+                font-weight: 700;
+                text-transform: uppercase;
+                padding: 2px 6px;
+                border-radius: 4px;
+                letter-spacing: 0.5px;
+                color: white;
+            }
+            .gdgh-tag.added {
+                background: var(--tag-added);
+            }
+            .gdgh-tag.deleted {
+                background: var(--tag-deleted);
+            }
+            .gdgh-tag.modified {
+                background: var(--tag-modified);
+            }
+            .gdgh-tag.renamed {
+                background: var(--tag-renamed);
+            }
+
+            /* Diff table */
+            .gdgh-file-body {
+                overflow-x: auto;
+            }
+            .gdgh-diff-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-family: var(--code-font);
+                font-size: 12px;
+            }
+            .gdgh-diff-table tr {
+                border: none;
+            }
+
+            /* Line numbers */
+            .gdgh-line-num {
+                width: 48px;
+                min-width: 48px;
+                padding: 0 10px;
+                text-align: right;
+                color: var(--line-num);
+                border-right: 1px solid var(--line-num-border);
+                user-select: none;
+                vertical-align: top;
+                font-size: 12px;
+                line-height: 22px;
+            }
+
+            /* Code */
+            .gdgh-code {
+                padding: 1px 12px;
+                white-space: pre;
+                line-height: 22px;
+                width: 100%;
+            }
+            .gdgh-code-prefix {
+                display: inline-block;
+                width: 14px;
+                color: var(--line-num);
+                user-select: none;
+            }
+
+            /* Info / hunk header */
+            .gdgh-info-line {
+                background: var(--info-bg);
+                color: var(--info-fg);
+                font-style: italic;
+                padding: 4px 12px;
+                line-height: 22px;
+            }
+            tr.gdgh-info td.gdgh-line-num {
+                background: var(--info-bg);
+            }
+
+            /* Insertions */
+            tr.gdgh-ins td.gdgh-code {
+                background: var(--ins-bg);
+                color: var(--ins-fg);
+            }
+            tr.gdgh-ins td.gdgh-line-num {
+                background: var(--ins-line-bg);
+                color: var(--ins-fg);
+                border-color: var(--ins-fg);
+                border-opacity: 0.3;
+            }
+
+            /* Deletions */
+            tr.gdgh-del td.gdgh-code {
+                background: var(--del-bg);
+                color: var(--del-fg);
+            }
+            tr.gdgh-del td.gdgh-line-num {
+                background: var(--del-line-bg);
+                color: var(--del-fg);
+            }
+
+            /* Context */
+            tr.gdgh-cntx td.gdgh-code {
+                background: var(--bg);
+            }
+            tr.gdgh-cntx td.gdgh-line-num {
+                background: var(--bg);
+            }
+
+            /* Side-by-side */
+            .gdgh-side .gdgh-side-container {
+                overflow-x: auto;
+            }
+            .gdgh-side-table td {
+                width: 50%;
+            }
+            .gdgh-side-table td.gdgh-line-num {
+                width: 48px;
+                min-width: 48px;
+            }
+            td.gdgh-empty {
+                background: var(--empty-bg);
+            }
+
+            /* Binary */
+            .gdgh-binary {
+                padding: 20px;
+                text-align: center;
+                color: var(--line-num);
+                font-style: italic;
+            }
+
+            .added {
+                color: var(--ins-fg);
+            }
+            .deleted {
+                color: var(--del-fg);
+            }
+
+            /* Responsive */
+            @media (max-width: 768px) {
+                body {
+                    padding: 8px;
+                }
+                .gdgh-code {
+                    font-size: 11px;
+                }
+                .gdgh-line-num {
+                    width: 36px;
+                    min-width: 36px;
+                    padding: 0 6px;
+                    font-size: 11px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="gdgh-wrapper">
+            <div class="gdgh-summary">
+                <div class="gdgh-summary-title">
+                    Showing <strong>4 changed files</strong> with
+                    <strong class="added">24 additions</strong> and
+                    <strong class="deleted">19 deletions</strong>
+                </div>
+                <div class="gdgh-file-list">
+                    <div class="gdgh-file-list-item">
+                        <span class="gdgh-icon modified"></span
+                        ><a href="#main.go">main.go</a>
+                        <span class="gdgh-stat"
+                            ><span class="added">+5</span>
+                            <span class="deleted">-2</span></span
+                        >
+                    </div>
+                    <div class="gdgh-file-list-item">
+                        <span class="gdgh-icon added"></span
+                        ><a href="#config.yaml">config.yaml</a>
+                        <span class="gdgh-stat"
+                            ><span class="added">+8</span>
+                            <span class="deleted">-0</span></span
+                        >
+                    </div>
+                    <div class="gdgh-file-list-item">
+                        <span class="gdgh-icon deleted"></span
+                        ><a href="#old_handler.go">old_handler.go</a>
+                        <span class="gdgh-stat"
+                            ><span class="added">+0</span>
+                            <span class="deleted">-15</span></span
+                        >
+                    </div>
+                    <div class="gdgh-file-list-item">
+                        <span class="gdgh-icon modified"></span
+                        ><a href="#Jenkinsfile">Jenkinsfile</a>
+                        <span class="gdgh-stat"
+                            ><span class="added">+11</span>
+                            <span class="deleted">-2</span></span
+                        >
+                    </div>
+                </div>
+            </div>
+            <div class="gdgh-file" id="main.go">
+                <div class="gdgh-file-header">
+                    <span class="gdgh-tag modified">MODIFIED</span
+                    ><span class="gdgh-file-name">main.go</span
+                    ><span class="gdgh-file-stats"
+                        ><span class="added">+5</span
+                        ><span class="deleted">-2</span></span
+                    >
+                </div>
+                <div class="gdgh-file-body">
+                    <table class="gdgh-diff-table">
+                        <tbody>
+                            <tr class="gdgh-info">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code gdgh-info-line">
+                                    @@ -1,10 +1,12 @@
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">1</td>
+                                <td class="gdgh-line-num">1</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span
+                                    >package main
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">2</td>
+                                <td class="gdgh-line-num">2</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">3</td>
+                                <td class="gdgh-line-num">3</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span
+                                    >import (
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">4</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                    &#34;fmt&#34;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">4</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    &#34;fmt&#34;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">5</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    &#34;log&#34;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">6</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    &#34;os&#34;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">5</td>
+                                <td class="gdgh-line-num">7</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>)
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">6</td>
+                                <td class="gdgh-line-num">8</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">7</td>
+                                <td class="gdgh-line-num">9</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>func
+                                    main() {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">8</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                    fmt.Println(&#34;Hello, World!&#34;)
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">10</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    logger := log.New(os.Stdout, &#34;[APP]
+                                    &#34;, log.LstdFlags)
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">11</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    logger.Println(&#34;Hello, World!&#34;)
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">9</td>
+                                <td class="gdgh-line-num">12</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="gdgh-file" id="config.yaml">
+                <div class="gdgh-file-header">
+                    <span class="gdgh-tag added">ADDED</span
+                    ><span class="gdgh-file-name">config.yaml</span
+                    ><span class="gdgh-file-stats"
+                        ><span class="added">+8</span
+                        ><span class="deleted">-0</span></span
+                    >
+                </div>
+                <div class="gdgh-file-body">
+                    <table class="gdgh-diff-table">
+                        <tbody>
+                            <tr class="gdgh-info">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code gdgh-info-line">
+                                    @@ -0,0 +1,8 @@
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">1</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span
+                                    >server:
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">2</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    host: 0.0.0.0
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">3</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    port: 8080
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">4</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">5</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span
+                                    >database:
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">6</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    driver: postgres
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">7</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    host: localhost
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">8</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    port: 5432
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="gdgh-file" id="old_handler.go">
+                <div class="gdgh-file-header">
+                    <span class="gdgh-tag deleted">DELETED</span
+                    ><span class="gdgh-file-name">old_handler.go</span
+                    ><span class="gdgh-file-stats"
+                        ><span class="added">+0</span
+                        ><span class="deleted">-15</span></span
+                    >
+                </div>
+                <div class="gdgh-file-body">
+                    <table class="gdgh-diff-table">
+                        <tbody>
+                            <tr class="gdgh-info">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code gdgh-info-line">
+                                    @@ -1,15 +0,0 @@
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">1</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span
+                                    >package main
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">2</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">3</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span
+                                    >import &#34;net/http&#34;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">4</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">5</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>//
+                                    Handler is the old HTTP handler
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">6</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>func
+                                    Handler(w http.ResponseWriter, r
+                                    *http.Request) {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">7</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span> if
+                                    r.Method != http.MethodGet {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">8</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                    http.Error(w, &#34;Method not allowed&#34;,
+                                    http.StatusMethodNotAllowed)
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">9</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                    return
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">10</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span> }
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">11</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                    w.Header().Set(&#34;Content-Type&#34;,
+                                    &#34;application/json&#34;)
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">12</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                    w.WriteHeader(http.StatusOK)
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">13</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                    w.Write([]byte(`{&#34;status&#34;:&#34;ok&#34;}`))
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">14</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>}
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">15</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="gdgh-file" id="Jenkinsfile">
+                <div class="gdgh-file-header">
+                    <span class="gdgh-tag modified">MODIFIED</span
+                    ><span class="gdgh-file-name">Jenkinsfile</span
+                    ><span class="gdgh-file-stats"
+                        ><span class="added">+11</span
+                        ><span class="deleted">-2</span></span
+                    >
+                </div>
+                <div class="gdgh-file-body">
+                    <table class="gdgh-diff-table">
+                        <tbody>
+                            <tr class="gdgh-info">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code gdgh-info-line">
+                                    @@ -1,12 +1,18 @@
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">1</td>
+                                <td class="gdgh-line-num">1</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span
+                                    >pipeline {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">2</td>
+                                <td class="gdgh-line-num">2</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>
+                                    agent any
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">3</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    options {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">4</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    timeout(time: 30, unit: &#39;MINUTES&#39;)
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">5</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    buildDiscarder(logRotator(numToKeepStr:
+                                    &#39;10&#39;))
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">6</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span> }
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">3</td>
+                                <td class="gdgh-line-num">7</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>
+                                    stages {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">4</td>
+                                <td class="gdgh-line-num">8</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>
+                                    stage(&#39;Build&#39;) {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">5</td>
+                                <td class="gdgh-line-num">9</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>
+                                    steps {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">6</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span> sh
+                                    &#39;make build&#39;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">10</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span> sh
+                                    &#39;go build -o app ./cmd/&#39;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">7</td>
+                                <td class="gdgh-line-num">11</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span> }
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">8</td>
+                                <td class="gdgh-line-num">12</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span> }
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">9</td>
+                                <td class="gdgh-line-num">13</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>
+                                    stage(&#39;Test&#39;) {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">10</td>
+                                <td class="gdgh-line-num">14</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>
+                                    steps {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-del">
+                                <td class="gdgh-line-num">11</td>
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">-</span> sh
+                                    &#39;make test&#39;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">15</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span> sh
+                                    &#39;go test ./... -v -race
+                                    -coverprofile=coverage.out&#39;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">12</td>
+                                <td class="gdgh-line-num">16</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span> }
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">13</td>
+                                <td class="gdgh-line-num">17</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span> }
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">18</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    stage(&#39;Deploy&#39;) {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">19</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span>
+                                    steps {
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">20</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span> sh
+                                    &#39;./deploy.sh&#39;
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">21</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span> }
+                                </td>
+                            </tr>
+                            <tr class="gdgh-ins">
+                                <td class="gdgh-line-num"></td>
+                                <td class="gdgh-line-num">22</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix">+</span> }
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">14</td>
+                                <td class="gdgh-line-num">23</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span> }
+                                </td>
+                            </tr>
+                            <tr class="gdgh-cntx">
+                                <td class="gdgh-line-num">15</td>
+                                <td class="gdgh-line-num">24</td>
+                                <td class="gdgh-code">
+                                    <span class="gdgh-code-prefix"> </span>}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>
